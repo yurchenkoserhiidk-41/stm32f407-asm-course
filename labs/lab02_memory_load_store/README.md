@@ -266,3 +266,41 @@ Preserve these instructions. Include `screenshots/debug_registers.png` and
 Open a PR from `lab02` to `master` in your own fork and send the instructor its
 URL. Merge only after instructor approval, as described in the student workflow.
 Do not commit generated build files.
+
+## Student report
+
+* **Name:** Yurchenko Serhii
+* **GitHub username:** yurchenkoserhiidk-41
+* **Variant:** 4 (X = 100, Y = 37)
+
+### Predictions and memory table
+
+Predicted sum: `A + B = 100 + 37 = 137` (`0x00000089`).
+
+| Object | Address | Expected word | Expected bytes, lowest address first | Observed word |
+|---|---|---|---|---|
+| A | `<0x20000000>` | `0x00000064` | `64 00 00 00` | `<0x00000064>` |
+| B | `<0x20000004>` | `0x00000025` | `25 00 00 00` | `<0x00000025>` |
+| C | `<0x20000008>` | `0x00000089` | `89 00 00 00` | `<0x00000089>` |
+
+### Guided examples observations
+
+* **Example 1:** `R0` holds `&value`, `R1 = 42` (`0x2A`), memory word is `0x0000002A`, bytes are `2A 00 00 00`.
+* **Example 2:** Word `0x12345678` is stored in little endian as `78 56 34 12`; `R1 = 0x12345678`, ldrb stored `R2 = 0x00000078`, ldrh stored `R3 = 0x00005678`.
+* **Example 3:** Byte sequences after stores: `12 00 00 00`, `12 34 00 00`, `12 34 CD AB` (`R2 = 0xABCD3412`), then `78 56 34 12`.
+* **Example 4:** `ldr r1, [r0, #4]` reads `20` (`R0` unchanged); `ldr r2, [r0], #4` reads `10` (`R0` becomes `base + 4`); `ldr r3, [r0, #4]!` reads `30` (`R0` immediately becomes `base + 8`).
+* **Example 5:** `A = 42` and `B = 15` are written to RAM, loaded back into `R1` and `R2`, summed in `R3 = 57`, and stored in `C`.
+
+### Questions
+
+* **Address vs contents:** An address is the memory location identifier (e.g., `ldr r0, =A` loads the address of `A` into `R0`), while contents are the data stored at that location (e.g., `ldr r1, [r0]` loads the value from memory at address `R0`).
+* **Addressing modes:** Offset (`[R0, #4]`) accesses `R0 + 4` without modifying `R0`; pre-indexed (`[R0, #4]!`) updates `R0` before accessing memory; post-indexed (`[R0], #4`) accesses memory at `R0` first and updates `R0` afterward.
+
+### Screenshots
+
+![Debug Registers](./screenshots/debug_registers.png)
+![Debug Memory](./screenshots/debug_memory.png)
+
+### Conclusion
+
+In this practical work, I verified how variables `A`, `B`, and `C` are placed in RAM and accessed using `LDR` and `STR` instructions on Cortex-M4. Stepping through the debugger confirmed little-endian byte ordering in memory and matched the predicted sum of 137 (`0x89`) for Variant 4. I also practiced distinguishing memory addresses from their contents and saw applying offset, pre-indexed, and post-indexed addressing modes.
