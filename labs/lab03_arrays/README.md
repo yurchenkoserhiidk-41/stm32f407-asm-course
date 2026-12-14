@@ -476,3 +476,61 @@ if needed to make both readable. Identify any optional work separately.
 Open a PR from `lab03` to `master` in your own fork and send the instructor its
 URL. Merge only after instructor approval, following the student workflow.
 Do not commit generated build files.
+
+
+## Student report
+
+* **Name:** Yurchenko Serhii
+* **GitHub username:** yurchenkoserhiidk-41
+* **Variant:** 4
+
+### Initial array contents and algorithm
+
+Initial `numbers` array in RAM is `[10, 20, 30, 40, 50]` (five 32-bit words), and `result` reserves 12 bytes (three 32-bit words). The program loads `R0 = numbers` and `R1 = result`, reads `numbers[0]` and `numbers[1]` from RAM, adds them into `R4` (`30`), and stores the sum into `result[0]`. Next, it reads `numbers[2]` and `numbers[3]`, adds them into `R5` (`70`), and stores the sum into `result[1]`. Finally, it loads `numbers[4]` into `R6` (`50`) and stores it into `result[2]` while leaving `numbers` unchanged.
+
+### Expected and observed final contents
+
+* `numbers`: initial `[10, 20, 30, 40, 50]`, expected final `[10, 20, 30, 40, 50]`, observed `[10, 20, 30, 40, 50]` (e.g., `numbers[0] = 10` is `0A 00 00 00` in little-endian byte order).
+* `result`: initial `[0, 0, 0]`, expected final `[30, 70, 50]`, observed `[30, 70, 50]` (e.g., `result[1] = 70 = 0x00000046` is `46 00 00 00` in little-endian byte order).
+
+### Address and offset table
+
+| Array / element | Index | Size (bytes) | Offset (bytes) | Actual address | Read / written / unchanged |
+|---|---:|---:|---:|---|---|
+| `numbers[0]` | 0 | 4 | 0 | `0x20000000` | Read |
+| `numbers[1]` | 1 | 4 | 4 | `0x20000004` | Read |
+| `numbers[2]` | 2 | 4 | 8 | `0x20000008` | Read |
+| `numbers[3]` | 3 | 4 | 12 | `0x2000000C` | Read |
+| `numbers[4]` | 4 | 4 | 16 | `0x20000010` | Read |
+| `result[0]` | 0 | 4 | 0 | `0x20000014` | Written |
+| `result[1]` | 1 | 4 | 4 | `0x20000018` | Written |
+| `result[2]` | 2 | 4 | 8 | `0x2000001C` | Written |
+
+### Registers
+
+| Register | Role | Expected value | Debugger value |
+|---|---|---|---|
+| `R0` | Base address of `numbers` | `0x20000000` | `0x20000000` |
+| `R1` | Base address of `result` | `0x20000014` | `0x20000014` |
+| `R4` | Sum `numbers[0] + numbers[1]` | `30` (`0x0000001E`) | `0x1e` |
+| `R5` | Sum `numbers[2] + numbers[3]` | `70` (`0x00000046`) | `0x46` |
+| `R6` | Copied `numbers[4]` | `50` (`0x00000032`) | `0x32` |
+
+### Load/store sizes, element questions, and guided examples
+
+* **Load/store sizes:** Both `numbers` and `result` hold 32-bit word elements (4 bytes each), so `LDR` and `STR` transfer full 32-bit words without truncation.
+* **Word vs. byte step and halfword index 3:** Because memory is byte-addressed and `address = base + index * element_size`, word elements advance by 4 bytes (`0, 4, 8, 12, 16`) and byte elements advance by 1 byte (`0, 1, 2, ...`). For a halfword array (`.hword`, 2 bytes per element), index `3` has byte offset `3 * 2 = 6`.
+* **Guided examples observations:**
+  * *Example 1:* `ldr r1, [r0, #8]` reads `numbers[2] = 30` at byte offset 8.
+  * *Example 2:* `str r1, [r0, #12]` writes `42` into `numbers[3]` at byte offset 12, updating the array to `[10, 20, 30, 42, 50]`.
+  * *Example 3:* `ldrb r1, [r0, #2]` reads `bytes[2] = 30` at byte offset 2 because each byte element is 1 byte wide rather than 4 bytes.
+  * *Example 4:* Sequential post-indexed loads `ldr r1..r3, [r0], #4` load `10, 20, 30` while advancing `R0` by `+4` bytes after each access (`base + 4`, `base + 8`, `base + 12`).
+
+### Screenshots
+
+![Debug Registers](screenshots/debug_registers.png)
+![Debug Memory](screenshots/debug_memory.png)
+
+### Conclusion
+
+Stepping through Variant 4 on STM32F411 confirmed that explicit word loads and stores compute `result = [30, 70, 50]` while leaving `numbers` intact at `[10, 20, 30, 40, 50]`. Memory inspection verified little-endian byte ordering and matched the predicted byte offsets (`0, 4, 8, 12, 16` for `numbers` and `0, 4, 8` for `result`). Using separate registers (`R4`, `R5`, `R6`) kept intermediate and final results clear at the `stop` breakpoint.
