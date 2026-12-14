@@ -616,3 +616,86 @@ Address feedback on `lab04` and merge only after `@ant112342` approves the curre
 work, following the student workflow. A push or merge alone does not count as
 lab acceptance. Do not commit `build/` or generated `.o`, `.elf`, `.bin`, or
 `.map` files.
+
+
+# Student report
+
+- **Name:** Yurchenko Serhii
+- **GitHub username:** yurchenkoserhiidk-41
+- **Variant:** 4
+
+## Pseudocode and manual trace
+
+### Pseudocode
+
+R0 = &values
+R1 = 9
+R4 = 0 (changed_count)
+
+while R1 > 0:
+    R2 = sign_extend_8_to_32(mem8[R0])
+    if R2 < 0:
+        R2 = -R2
+        R4 = R4 + 1
+    else:
+        R2 = R2 << 1
+    mem8[R0] = low8(R2)
+    R0 = R0 + 1
+    R1 = R1 - 1
+
+R3 = R4 << 2   @ result = changed_count * 4
+
+### Manual trace across all nine elements (13, -10, 0, 14, -18, -9, 12, -19, 16)
+
+- **Offset 0:** `13 (>= 0)` -> `26` (`0x1A`), `changed_count = 0`
+- **Offset 1:** `-10 (< 0)` -> `10` (`0x0A`), `changed_count = 1`
+- **Offset 2:** `0 (>= 0)` -> `0` (`0x00`), `changed_count = 1`
+- **Offset 3:** `14 (>= 0)` -> `28` (`0x1C`), `changed_count = 1`
+- **Offset 4:** `-18 (< 0)` -> `18` (`0x12`), `changed_count = 2`
+- **Offset 5:** `-9 (< 0)` -> `9` (`0x09`), `changed_count = 3`
+- **Offset 6:** `12 (>= 0)` -> `24` (`0x18`), `changed_count = 3`
+- **Offset 7:** `-19 (< 0)` -> `19` (`0x13`), `changed_count = 4`
+- **Offset 8:** `16 (>= 0)` -> `32` (`0x20`), `changed_count = 4`
+- **Intermediate count (`changed_count`):** `4`
+- **Final expression:** `result = 4 * 4 = 16` (`0x00000010`)
+- **Final array (decimal):** `26, 10, 0, 28, 18, 9, 24, 19, 32`
+- **Final array (hex, increasing address order):** `1A 0A 00 1C 12 09 18 13 20`
+
+## Registers
+
+| Register | Meaning | Expected value | Debugger value |
+| :--- | :--- | :--- | :--- |
+| `R0` | One byte past the array (`values + 9`) | `0x20000009` | `0x20000009` |
+| `R1` | Remaining count | `0` (`0x00000000`) | `0x0` |
+| `R2` | Last transformed value | `32` (`0x00000020`) | `0x20` |
+| `R3` | Variant result (`changed_count * 4`) | `16` (`0x00000010`) | `0x10` |
+| `R4` | Variant event count (`changed_count`) | `4` (`0x00000004`) | `0x4` |
+
+## Guided examples observations
+
+- **Example 1 (`find_unsigned_max`):** Finds unsigned maximum `0xF0000000` across five 32-bit words; `R0 = 0`, `R2 = array + 20`, `R3 = 99`. Negative-looking 32-bit hex values are treated as large unsigned numbers via `BHS`.
+- **Example 2 (`shift_multiply`):** `LSL #1` on `17` gives `34`, and a second `LSL #1` gives `68` (multiplying by `4` overall).
+- **Example 3 (`sum_signed_bytes`):** Sums nine signed bytes using `LDRSB` to get `R3 = 8`; `-10` (`0xF6`) sign-extends to `0xFFFFFFF6`.
+- **Example 4 (`arithmetic_expression`):** Evaluates `(25 + 819 + 799 - 27) / 4 = 210` (`0xD2`) using shifted `ADD`, `MLA`, `SUB`, and `ASR #2`.
+- **Example 5 (`find_signed_min`):** Initializes minimum from byte `0`, checks remaining `8` bytes with signed `BGE`, and finds `-19` (`0xFFFFFFED`).
+- **Example 6 (`division_repeated_subtraction`):** Subtracts `10` from `60` six times until unsigned remainder `< 10`, yielding quotient `R2 = 6` and remainder `R0 = 0`.
+
+## Answers
+
+1. `LDRSB` sign-extends `0xF6` to `0xFFFFFFF6` (`-10`), whereas `LDRB` zero-extends it to `0x000000F6` (`+246`).
+2. `CMP r2, #0` compares `r2` against `0`, and `BGE` branches when `r2 >= 0` (`N == V`); an unsigned branch like `BHS` would treat negative two's-complement values as large positive numbers.
+3. `CMP r2, #0` sets flags for `BGE non_negative`, while `SUBS r1, r1, #1` sets flags for `BNE loop`.
+4. Each byte element is 1 byte wide, so `R0` increments by `1` per iteration across offsets `0..8` in `9` loop iterations (no special pre-loop element load is needed in Variant 4).
+5. In Variant 4, negative bytes are negated with `RSB r2, r2, #0` and increment `R4`, non-negative bytes (including `0`, which stays `0`) are doubled with `LSL #1`, every element is stored back with `STRB`, and `R3 = R4 << 2` computes `changed_count * 4`.
+
+## Screenshots
+
+![Memory panel start](screenshots/debug_memory_1.png)
+![Memory panel end](screenshots/debug_memory_2-1.png)
+![Memory panel end](screenshots/debug_memory_2-2.png)
+![Register panel end](screenshots/debug_registers.png)
+
+
+## Conclusion
+
+Running Variant 4 on STM32F411 and inspecting registers and memory at stop confirmed the predicted transformed array `26, 10, 0, 28, 18, 9, 24, 19, 32` (`1A 0A 00 1C 12 09 18 13 20` in hex). The event count reached `4` in `R4` and the final expression produced `16` (`0x00000010`) in `R3`, matching the manual trace. Sign extension with `LDRSB`, signed branching with `BGE`, and shift-based scaling worked as expected.
